@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://makmax81.github.io/payout-match/sitemap.xml
