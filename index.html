@@ -3,187 +3,170 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>PayoutMatch — Reconcile Shopify / Stripe / PayPal Payouts vs Orders in 5 Seconds</title>
-<meta name="description" content="100% client-side CSV/XLSX reconciliation for Shopify, Stripe & PayPal. Instantly catch missing payouts, settlement variances, and hidden FX fees." />
-<meta property="og:title" content="PayoutMatch — Free Shopify / Stripe Payout Reconciliation Tool" />
-<meta property="og:description" content="Drop Orders CSV & Payouts CSV to catch missing orders and hidden FX fees in 5 seconds. 100% browser-side privacy." />
-<meta property="og:type" content="website" />
+<title>PayoutMatch — Shopify &amp; Stripe Payout-to-Order Reconciliation</title>
+<meta name="description" content="Client-side CSV/XLSX payout reconciliation for e-commerce bookkeepers. Match Shopify, Stripe &amp; PayPal payouts against orders, detect FX leaks, export Xero/QuickBooks journals." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
 <script src="config.js"></script>
 <script src="xlsx_reader.js"></script>
 <style>
-  :root {
-    --bg: #080c12; --surface: #101724; --surface-2: #172133;
-    --border: rgba(255,255,255,0.09); --text: #edf3fb; --muted: #90a2bd;
-    --accent: #6366f1; --cyan: #06b6d4; --green: #10b981; --red: #ef4444; --amber: #f59e0b;
-    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
-    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body {
-    background: radial-gradient(circle at 80% 0%, rgba(99,102,241,0.14), transparent 40%), var(--bg);
-    color: var(--text); font-family: var(--sans); line-height: 1.55; padding: 24px 16px 64px;
-  }
-  .wrap { max-width: 1120px; margin: 0 auto; }
-  .topbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 24px; }
-  .logo { font-weight: 800; font-size: 18px; letter-spacing: -0.02em; }
-  .pill { font-size: 12px; font-weight: 600; padding: 5px 12px; border-radius: 999px; background: rgba(16,185,129,0.14); border: 1px solid rgba(16,185,129,0.35); color: #6ee7b7; }
-  .hero { text-align: center; max-width: 780px; margin: 0 auto 28px; }
-  .hero h1 { font-size: clamp(24px, 4vw, 38px); font-weight: 800; letter-spacing: -0.025em; line-height: 1.18; margin-bottom: 10px; }
-  .hero h1 span { background: linear-gradient(90deg, #818cf8, #22d3ee); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-  .hero p { color: var(--muted); font-size: 15px; }
-  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px 22px; margin-bottom: 18px; }
-  .upload-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-  @media (max-width: 800px) { .upload-grid { grid-template-columns: 1fr; } }
-  .dropzone { border: 2px dashed rgba(129,140,248,0.42); border-radius: 12px; padding: 24px 16px; text-align: center; cursor: pointer; background: rgba(99,102,241,0.04); transition: all 0.15s ease; }
-  .dropzone:hover, .dropzone.dragover { border-color: var(--accent); background: rgba(99,102,241,0.10); }
-  .dropzone h3 { font-size: 15px; margin-bottom: 4px; }
-  .dropzone p { font-size: 12.5px; color: var(--muted); }
-  .file-status { margin-top: 8px; font-size: 12px; color: #6ee7b7; font-weight: 600; }
-  .quick-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
-  .btn-row { display: flex; flex-wrap: wrap; gap: 10px; }
-  button, a.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; font-family: var(--sans); font-size: 13.5px; font-weight: 700; padding: 10px 16px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); cursor: pointer; transition: all 0.15s ease; }
-  button:hover, a.btn:hover { transform: translateY(-1px); border-color: rgba(255,255,255,0.25); }
-  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-  button.green, a.btn.green { background: var(--green); border-color: var(--green); color: #052e16; }
-  button.amber { background: rgba(245,158,11,0.16); border-color: rgba(245,158,11,0.4); color: #fcd34d; }
-  #results { display: none; }
-  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 14px; margin-bottom: 18px; }
-  .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
-  .kpi-label { font-size: 12px; color: var(--muted); }
-  .kpi-val { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; margin-top: 4px; }
-  .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
-  .c-green { color: #34d399; } .c-red { color: #f87171; } .c-amber { color: #fbbf24; } .c-blue { color: #818cf8; }
-  .alert-box { border-radius: 12px; padding: 14px 16px; margin-bottom: 18px; background: rgba(239,68,68,0.10); border: 1px solid rgba(239,68,68,0.35); font-size: 13.5px; }
-  .alert-box.ok { background: rgba(16,185,129,0.10); border-color: rgba(16,185,129,0.35); }
-  .table-wrap { overflow-x: auto; }
-  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-  th { text-align: left; color: var(--muted); padding: 9px 10px; border-bottom: 1px solid var(--border); font-size: 11.5px; white-space: nowrap; }
-  td { padding: 9px 10px; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .tag { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
-  .t-red { background: rgba(239,68,68,0.18); color: #fca5a5; }
-  .t-amber { background: rgba(245,158,11,0.18); color: #fcd34d; }
-  .t-green { background: rgba(16,185,129,0.16); color: #6ee7b7; }
-  .paywall { background: linear-gradient(135deg, rgba(99,102,241,0.15), rgba(6,182,212,0.10)); border: 1px solid rgba(129,140,248,0.45); border-radius: 14px; padding: 22px; margin-top: 18px; }
-  .paywall-grid { display: grid; grid-template-columns: 1.3fr 1fr; gap: 18px; align-items: center; }
-  @media (max-width: 820px) { .paywall-grid { grid-template-columns: 1fr; } }
-  .paywall ul { margin-left: 18px; font-size: 13.5px; color: #dbe7f8; display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
-  .price-box { background: rgba(8,12,18,0.8); border: 1px solid var(--border); border-radius: 12px; padding: 16px; text-align: center; }
-  .price-big { font-size: 32px; font-weight: 800; color: #6ee7b7; }
-  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.78); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 99; }
-  .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; max-width: 440px; width: 100%; padding: 22px; }
-  .modal input { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-family: var(--mono); margin: 10px 0; }
+  :root { --bg:#f5f7fa; --surface:#fff; --subtle:#f8fafc; --border:#dfe5ee; --strong:#c7d2e0; --ink:#0f2238; --sec:#475a72; --muted:#6b7d93; --navy:#0f2d52; --emerald:#0e7a5d; --e-bg:#ecf8f4; --e-bd:#b8e6d7; --warn:#b54708; --w-bg:#fffaeb; --w-bd:#fedf89; --danger:#b42318; --d-bg:#fef3f2; --d-bd:#fecdca; --font:"Inter",-apple-system,sans-serif; --mono:ui-monospace,Menlo,Consolas,monospace; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--bg); color:var(--ink); font-family:var(--font); font-size:14.5px; line-height:1.58; -webkit-font-smoothing:antialiased; }
+  .nav { background:var(--surface); border-bottom:1px solid var(--border); position:sticky; top:0; z-index:20; }
+  .nav-inner { max-width:1080px; margin:0 auto; padding:14px 20px; display:flex; justify-content:space-between; align-items:center; gap:14px; }
+  .brand { font-weight:700; font-size:16.5px; color:var(--navy); display:flex; align-items:center; gap:9px; letter-spacing:-0.015em; }
+  .mark { width:28px; height:28px; border-radius:6px; background:var(--navy); color:#fff; display:inline-flex; align-items:center; justify-content:center; font-size:13px; font-weight:700; }
+  .pill { font-size:12px; font-weight:600; color:var(--emerald); background:var(--e-bg); border:1px solid var(--e-bd); padding:4px 10px; border-radius:6px; }
+  .wrap { max-width:1080px; margin:0 auto; padding:32px 20px 68px; }
+  .hero { max-width:760px; margin-bottom:26px; }
+  .hero h1 { font-size:clamp(24px,3.2vw,33px); font-weight:700; letter-spacing:-0.025em; line-height:1.25; margin-bottom:8px; }
+  .hero p { color:var(--sec); font-size:15px; }
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:22px 24px; margin-bottom:18px; box-shadow:0 1px 2px rgba(15,34,56,0.04); }
+  .upload-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  @media (max-width:780px) { .upload-grid { grid-template-columns:1fr; } }
+  .dropzone { border:1.5px dashed var(--strong); border-radius:8px; padding:22px 18px; background:var(--subtle); cursor:pointer; transition:all 0.15s ease; }
+  .dropzone:hover, .dropzone.dragover { border-color:var(--navy); background:#f0f5fb; }
+  .dropzone h3 { font-size:14.5px; font-weight:600; margin-bottom:4px; }
+  .dropzone p { font-size:12.5px; color:var(--muted); }
+  .file-status { margin-top:6px; font-size:12.5px; color:var(--emerald); font-weight:600; }
+  .toolbar { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-top:16px; padding-top:16px; border-top:1px solid var(--border); }
+  .btn-row { display:flex; flex-wrap:wrap; gap:10px; }
+  button, a.btn { display:inline-flex; align-items:center; justify-content:center; font-family:var(--font); font-size:13.5px; font-weight:600; padding:9px 16px; border-radius:7px; text-decoration:none; border:1px solid var(--strong); background:#fff; color:var(--ink); cursor:pointer; }
+  button:hover, a.btn:hover { background:var(--subtle); border-color:var(--navy); }
+  button.primary, a.btn.primary { background:var(--navy); border-color:var(--navy); color:#fff; }
+  button.emerald, a.btn.emerald { background:var(--emerald); border-color:var(--emerald); color:#fff; }
+  #results { display:none; }
+  .notice { border-radius:8px; padding:14px 16px; margin-bottom:18px; font-size:13.5px; background:var(--d-bg); border:1px solid var(--d-bd); color:#7a271a; }
+  .notice.ok { background:var(--e-bg); border-color:var(--e-bd); color:#0b5c46; }
+  .kpi-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:18px; }
+  @media (max-width:860px) { .kpi-grid { grid-template-columns:repeat(2,1fr); } }
+  .kpi { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:16px 18px; }
+  .kpi-label { font-size:12px; color:var(--muted); font-weight:500; }
+  .kpi-val { font-size:23px; font-weight:700; font-variant-numeric:tabular-nums; margin-top:4px; }
+  .kpi-sub { font-size:12px; color:var(--muted); margin-top:4px; }
+  .table-wrap { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th { text-align:left; font-size:12px; color:var(--sec); background:var(--subtle); padding:9px 10px; border-top:1px solid var(--border); border-bottom:1px solid var(--border); white-space:nowrap; }
+  th.num, td.num { text-align:right; font-variant-numeric:tabular-nums; }
+  td { padding:9px 10px; border-bottom:1px solid #eef2f6; white-space:nowrap; }
+  .pill-s { display:inline-block; padding:2px 8px; border-radius:4px; font-size:11.5px; font-weight:600; }
+  .s-bad { background:var(--d-bg); color:var(--danger); border:1px solid var(--d-bd); }
+  .s-warn { background:var(--w-bg); color:var(--warn); border:1px solid var(--w-bd); }
+  .s-ok { background:var(--e-bg); color:var(--emerald); border:1px solid var(--e-bd); }
+  .export-box { background:var(--surface); border:1.5px solid var(--navy); border-radius:10px; padding:22px 24px; display:grid; grid-template-columns:1.4fr 1fr; gap:20px; align-items:center; }
+  @media (max-width:800px) { .export-box { grid-template-columns:1fr; } }
+  .export-box h2 { font-size:17px; color:var(--navy); margin-bottom:8px; }
+  .export-box ul { margin-left:18px; color:var(--sec); font-size:13.5px; display:flex; flex-direction:column; gap:5px; }
+  .price-panel { background:var(--subtle); border:1px solid var(--border); border-radius:8px; padding:18px; text-align:center; }
+  .price-num { font-size:28px; font-weight:700; color:var(--navy); }
+  footer { margin-top:34px; padding-top:18px; border-top:1px solid var(--border); font-size:12px; color:var(--muted); }
+  .modal-bg { position:fixed; inset:0; background:rgba(15,34,56,0.55); display:none; align-items:center; justify-content:center; padding:16px; z-index:99; }
+  .modal { background:#fff; border:1px solid var(--border); border-radius:12px; max-width:440px; width:100%; padding:22px; }
+  .modal input { width:100%; padding:9px 11px; border-radius:6px; border:1px solid var(--strong); font-family:var(--mono); margin:10px 0; }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <div class="topbar">
-    <div class="logo">⚡ PayoutMatch <span style="font-size:12px; font-weight:500; color:var(--muted);">Shopify • Stripe • PayPal Reconciliation</span></div>
-    <div class="pill">🔒 100% Client-Side Privacy — Zero Financial Data Leaves Your Browser</div>
+<nav class="nav">
+  <div class="nav-inner">
+    <div class="brand"><span class="mark">PM</span> PayoutMatch</div>
+    <div class="pill">100% Browser-Side Processing — No Data Uploaded</div>
   </div>
+</nav>
+<main class="wrap">
+  <section class="hero">
+    <h1>Reconcile Shopify &amp; Stripe Payouts Against Orders in 5 Seconds</h1>
+    <p>Drop your Orders export and Payouts CSV/XLSX to detect missing payouts, settlement discrepancies, and hidden FX conversion fees — then export clean Xero / QuickBooks journal entries.</p>
+  </section>
 
-  <div class="hero">
-    <h1>Find Missing Orders & Hidden FX Fees Between <span>Orders & Bank Payouts</span> in 5s</h1>
-    <p>Built for e-commerce bookkeepers & Shopify/Stripe store owners. Drop your Orders export and Payouts CSV/XLSX to instantly catch unmatched orders, fee leaks, disputes, and export clean Xero/QuickBooks journal entries.</p>
-  </div>
-
-  <div class="card">
+  <section class="card">
     <div class="upload-grid">
       <div class="dropzone" id="orders-drop" onclick="document.getElementById('orders-file').click()">
         <input type="file" id="orders-file" accept=".csv,.xlsx,.txt" style="display:none" />
-        <h3>📦 1. Orders Export (Shopify / Stripe / WooCommerce)</h3>
-        <p>Drop .csv or .xlsx containing Order ID, Gross Amount, Refunds, Date</p>
+        <h3>1. Orders Export (Shopify / Stripe / WooCommerce)</h3>
+        <p>CSV or XLSX containing Order ID, Gross Amount, Refunds, Date</p>
         <div class="file-status" id="orders-status"></div>
       </div>
       <div class="dropzone" id="payouts-drop" onclick="document.getElementById('payouts-file').click()">
         <input type="file" id="payouts-file" accept=".csv,.xlsx,.txt" style="display:none" />
-        <h3>🏦 2. Payouts / Balance Transactions (Stripe / Shopify / PayPal)</h3>
-        <p>Drop .csv or .xlsx containing Order/Source ID, Processing Fees, FX Fee, Net Payout</p>
+        <h3>2. Payouts / Balance Transactions (Stripe / PayPal)</h3>
+        <p>CSV or XLSX containing Order/Source ID, Gateway Fee, FX Fee, Net Payout</p>
         <div class="file-status" id="payouts-status"></div>
       </div>
     </div>
-    <div class="quick-bar">
-      <div class="btn-row">
-        <button class="primary" onclick="loadSample()">⚡ Try Instant Demo (85 Orders vs Stripe Payouts)</button>
-      </div>
-      <span style="font-size:12px; color:var(--muted);">No account needed • Deterministic matching • Exports QuickBooks/Xero CSV</span>
+    <div class="toolbar">
+      <button class="primary" onclick="loadSample()">Load Sample Reconciliation (85 Orders vs Stripe)</button>
+      <span style="font-size:12.5px; color:var(--muted);">Zero signup required • Deterministic matching • QuickBooks &amp; Xero compatible</span>
     </div>
-  </div>
+  </section>
 
   <div id="results">
-    <div id="variance-alert" class="alert-box"></div>
-    <div class="kpis" id="kpi-cards"></div>
+    <div id="variance-alert" class="notice"></div>
+    <div class="kpi-grid" id="kpi-cards"></div>
 
-    <div class="card">
+    <section class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
         <div>
-          <h3 style="font-size:15px;">🚨 Unmatched Orders, Fee Leaks & Settlement Gaps</h3>
-          <p style="font-size:12.5px; color:var(--muted);" id="table-sub"></p>
+          <strong style="font-size:15px;">Unmatched Orders, Settlement Gaps &amp; FX Leaks</strong>
+          <div style="font-size:12.5px; color:var(--muted);" id="table-sub"></div>
         </div>
         <div id="export-btns" style="display:none;" class="btn-row">
-          <button class="green" onclick="exportJournalCSV()">⬇ Export Xero / QuickBooks Journal CSV</button>
-          <button class="amber" onclick="exportDiscrepanciesCSV()">⬇ Export Only Discrepancies CSV</button>
+          <button class="emerald" onclick="exportJournalCSV()">Download Xero / QuickBooks Journal (.csv)</button>
+          <button onclick="exportDiscrepanciesCSV()">Download Discrepancies Only (.csv)</button>
         </div>
       </div>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>Order ID</th><th>Date</th><th>Order Gross</th><th>Gateway Fee</th>
-              <th>FX / Hidden Fee</th><th>Expected Net</th><th>Actual Payout</th><th>Variance</th><th>Status</th>
+              <th>Order ID</th><th>Date</th><th class="num">Gross</th><th class="num">Gateway Fee</th>
+              <th class="num">FX Fee</th><th class="num">Expected Net</th><th class="num">Actual Payout</th><th class="num">Variance</th><th>Status</th>
             </tr>
           </thead>
           <tbody id="tbody"></tbody>
         </table>
       </div>
-    </div>
+    </section>
 
-    <div class="paywall" id="paywall">
-      <div class="paywall-grid">
-        <div>
-          <h2>🔓 Export Complete QuickBooks / Xero Journal & Full Discrepancy Audit</h2>
-          <ul>
-            <li><strong>Zero-error journal entries:</strong> Gross Sales, Processing Fees, FX Fees, Refunds & Net Bank Deposit ready for import.</li>
-            <li><strong>Complete anomaly list:</strong> Every missing payout, unrecorded chargeback, and hidden FX leakage flagged by Order ID.</li>
-            <li><strong>No subscription fatigue:</strong> Pay once per month-end close — $19 one-time (or $39/mo unlimited for bookkeepers).</li>
-          </ul>
-        </div>
-        <div class="price-box">
-          <div class="price-big" id="usd-price">$19</div>
-          <div style="font-size:12px; color:var(--muted); margin-bottom:12px;">One-time export pass • Instant unlock code</div>
-          <button class="green" style="width:100%;" onclick="openModal()">💳 Unlock Full Xero/QBO Export ($19)</button>
-        </div>
+    <section class="export-box" id="paywall">
+      <div>
+        <h2>Export Complete QuickBooks / Xero Journal &amp; Discrepancy Audit</h2>
+        <ul>
+          <li>Clean accounting columns: Gross Sales, Processing Fees, FX Fees, Expected Net, Actual Bank Deposit, and Variance.</li>
+          <li>Separate anomaly audit sheet listing every missing payout and under-settled order ID.</li>
+          <li>One-time export pass — no recurring subscription lock-in.</li>
+        </ul>
       </div>
-    </div>
+      <div class="price-panel">
+        <div class="price-num" id="usd-price">$19</div>
+        <div style="font-size:12px; color:var(--muted); margin:4px 0 14px;">One-time export pass • Instant code</div>
+        <button class="emerald" style="width:100%;" onclick="openModal()">Unlock Full Accounting Export</button>
+      </div>
+    </section>
   </div>
-</div>
+
+  <footer>PayoutMatch runs 100% client-side in your browser; no financial files are stored or transmitted. Provided as a bookkeeping utility and not formal accounting or tax advice. Independent tool not affiliated with Shopify, Stripe, or PayPal.</footer>
+</main>
 
 <div class="modal-bg" id="modal">
   <div class="modal">
-    <h3>💳 Unlock Full Accounting Export ($19)</h3>
-    <p style="font-size:13px; color:var(--muted); margin:6px 0 12px;">Complete checkout to receive your instant unlock code, then paste it below to download your clean Xero/QuickBooks journal & full discrepancy CSV.</p>
-    <a id="checkout-btn" class="btn green" href="#" target="_blank" rel="noopener" style="width:100%; margin-bottom:10px;">Go to Secure Checkout ($19) →</a>
-    <input type="text" id="code-input" placeholder="Enter unlock code from checkout receipt" />
-    <div id="code-err" style="font-size:12px; color:#fca5a5; display:none; margin-bottom:8px;"></div>
+    <h3 style="font-size:17px; color:var(--navy); margin-bottom:4px;">Unlock Complete Accounting Export ($19)</h3>
+    <p style="font-size:13px; color:var(--sec); margin-bottom:12px;">Complete checkout to receive your unlock code, then paste it below to download your full journal and discrepancy CSVs.</p>
+    <a id="checkout-btn" class="btn emerald" href="#" target="_blank" rel="noopener" style="width:100%; margin-bottom:8px;">Proceed to Checkout ($19)</a>
+    <input type="text" id="code-input" placeholder="Enter unlock code (e.g. PM-122201-A9F2)" />
+    <div id="code-err" style="font-size:12px; color:var(--danger); display:none; margin-bottom:8px;"></div>
     <div class="btn-row" style="justify-content:flex-end;">
       <button onclick="closeModal()">Cancel</button>
-      <button class="primary" onclick="applyCode()">Unlock & Download</button>
+      <button class="primary" onclick="applyCode()">Unlock &amp; Download</button>
     </div>
   </div>
 </div>
 
 <script>
-const CFG = Object.assign({ PRICE_USD: 19, CHECKOUT_URL: "https://gumroad.com/", UNLOCK_SALT: "PAYOUTMATCH-HOLDCO-2026", TELEMETRY_ENDPOINT: "/api/telemetry" }, window.PAYOUTMATCH_CONFIG || {});
+const CFG = Object.assign({ PRICE_USD: 19, CHECKOUT_URL: "https://gumroad.com/", UNLOCK_SALT: "PAYOUTMATCH-HOLDCO-2026", TELEMETRY_ENDPOINT: "" }, window.PAYOUTMATCH_CONFIG || {});
 document.getElementById("usd-price").textContent = `$${CFG.PRICE_USD}`;
 document.getElementById("checkout-btn").href = CFG.CHECKOUT_URL;
-
-function sendTelemetry(eventName, amountThb = 0) {
-  if (!CFG.TELEMETRY_ENDPOINT) return;
-  fetch(CFG.TELEMETRY_ENDPOINT, {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ opportunity_id: "OPP-03", event: eventName, amount_thb: amountThb })
-  }).catch(() => {});
-}
-sendTelemetry("page_visit");
 
 function parseCsvMatrix(text) {
   const clean = text.replace(/^\uFEFF/, "");
@@ -218,16 +201,13 @@ function runRecon() {
   for (const p of payoutRecs) {
     const id = String(pick(p, ["order_id", "order id", "order", "source", "reference", "name"]) || "").trim();
     if (!id) continue;
-    const prev = payoutMap.get(id) || { fee: 0, fx: 0, net: 0, count: 0 };
+    const prev = payoutMap.get(id) || { fee: 0, fx: 0, net: 0 };
     prev.fee += Math.abs(toNum(pick(p, ["processing fee", "stripe fee", "fee", "gateway fee"])));
     prev.fx += Math.abs(toNum(pick(p, ["fx fee", "currency fee", "exchange fee", "hidden fx"])));
     prev.net += toNum(pick(p, ["net", "payout", "net payout", "settled", "amount"]));
-    prev.count += 1;
     payoutMap.set(id, prev);
   }
-
-  const rows = [];
-  const seen = new Set();
+  const rows = [], seen = new Set();
   for (const o of orderRecs) {
     const id = String(pick(o, ["order_id", "order id", "name", "order", "id"]) || "").trim();
     if (!id) continue;
@@ -236,8 +216,7 @@ function runRecon() {
     const gross = Math.abs(toNum(pick(o, ["gross", "total", "amount", "subtotal"])));
     const refund = Math.abs(toNum(pick(o, ["refund", "refunded"])));
     const pay = payoutMap.get(id);
-    const fee = pay ? pay.fee : 0;
-    const fx = pay ? pay.fx : 0;
+    const fee = pay ? pay.fee : 0, fx = pay ? pay.fx : 0;
     const expectedNet = Math.round((gross - refund - fee - fx) * 100) / 100;
     const actualNet = pay ? Math.round(pay.net * 100) / 100 : 0;
     const variance = Math.round((actualNet - expectedNet) * 100) / 100;
@@ -247,21 +226,12 @@ function runRecon() {
     else if (fx > 0 && (fx / Math.max(1, gross)) > 0.025) status = "HIGH_FX_LEAK";
     rows.push({ id, date, gross, refund, fee, fx, expectedNet, actualNet, variance, status });
   }
-  // Orphan payouts with no order
   for (const [id, pay] of payoutMap.entries()) {
-    if (!seen.has(id)) {
-      rows.push({ id, date: "-", gross: 0, refund: 0, fee: pay.fee, fx: pay.fx, expectedNet: 0, actualNet: pay.net, variance: pay.net, status: "ORPHAN_PAYOUT" });
-    }
+    if (!seen.has(id)) rows.push({ id, date: "-", gross: 0, refund: 0, fee: pay.fee, fx: pay.fx, expectedNet: 0, actualNet: pay.net, variance: pay.net, status: "ORPHAN_PAYOUT" });
   }
-
   const sum = (fn) => Math.round(rows.reduce((a, r) => a + fn(r), 0) * 100) / 100;
   const issues = rows.filter(r => r.status !== "MATCHED").sort((a, b) => Math.abs(b.variance) - Math.abs(a.variance));
-  report = {
-    rows, issues,
-    totalGross: sum(r => r.gross), totalFees: sum(r => r.fee), totalFx: sum(r => r.fx),
-    totalExpected: sum(r => r.expectedNet), totalActual: sum(r => r.actualNet),
-    totalVariance: sum(r => r.variance),
-  };
+  report = { rows, issues, totalGross: sum(r => r.gross), totalFees: sum(r => r.fee), totalFx: sum(r => r.fx), totalExpected: sum(r => r.expectedNet), totalActual: sum(r => r.actualNet), totalVariance: sum(r => r.variance) };
   render(report);
 }
 
@@ -269,117 +239,72 @@ function render(rep) {
   document.getElementById("results").style.display = "block";
   const el = document.getElementById("variance-alert");
   const hasGap = Math.abs(rep.totalVariance) >= 0.05 || rep.issues.length > 0;
-  el.className = hasGap ? "alert-box" : "alert-box ok";
+  el.className = hasGap ? "notice" : "notice ok";
   el.innerHTML = hasGap
-    ? `🚨 <strong>Reconciliation Alert:</strong> Found <strong>${rep.issues.length} discrepancies</strong> totaling <strong>${fmt(Math.abs(rep.totalVariance))}</strong> in unmatched / underpaid settlements plus <strong>${fmt(rep.totalFx)}</strong> in FX conversion fees.`
-    : `✅ <strong>100% Matched:</strong> All ${rep.rows.length} orders reconciled cleanly against bank payouts.`;
+    ? `<strong>Reconciliation Discrepancy Detected:</strong> Found <strong>${rep.issues.length} flagged orders</strong> with <strong>${fmt(Math.abs(rep.totalVariance))}</strong> in unreconciled settlement gaps and <strong>${fmt(rep.totalFx)}</strong> in FX conversion fees.`
+    : `<strong>Matched Cleanly:</strong> All ${rep.rows.length} orders reconciled against payouts with zero variance.`;
 
   document.getElementById("kpi-cards").innerHTML = `
-    <div class="kpi"><div class="kpi-label">Gross Orders Revenue</div><div class="kpi-val c-blue">${fmt(rep.totalGross)}</div><div class="kpi-sub">${rep.rows.length} orders scanned</div></div>
-    <div class="kpi"><div class="kpi-label">Actual Bank Payouts</div><div class="kpi-val c-green">${fmt(rep.totalActual)}</div><div class="kpi-sub">Expected: ${fmt(rep.totalExpected)}</div></div>
-    <div class="kpi"><div class="kpi-label">Gateway + FX Fees</div><div class="kpi-val c-amber">${fmt(rep.totalFees + rep.totalFx)}</div><div class="kpi-sub">FX Leak: ${fmt(rep.totalFx)} (${((rep.totalFees+rep.totalFx)/Math.max(1,rep.totalGross)*100).toFixed(2)}%)</div></div>
-    <div class="kpi"><div class="kpi-label">Unreconciled Variance</div><div class="kpi-val ${Math.abs(rep.totalVariance) >= 0.05 ? "c-red" : "c-green"}">${rep.totalVariance >= 0 ? "+" : ""}${fmt(rep.totalVariance)}</div><div class="kpi-sub">${rep.issues.length} flagged orders</div></div>
+    <div class="kpi"><div class="kpi-label">Gross Orders Revenue</div><div class="kpi-val" style="color:var(--navy)">${fmt(rep.totalGross)}</div><div class="kpi-sub">${rep.rows.length} orders scanned</div></div>
+    <div class="kpi"><div class="kpi-label">Actual Bank Payouts</div><div class="kpi-val" style="color:var(--emerald)">${fmt(rep.totalActual)}</div><div class="kpi-sub">Expected: ${fmt(rep.totalExpected)}</div></div>
+    <div class="kpi"><div class="kpi-label">Gateway &amp; FX Fees</div><div class="kpi-val" style="color:var(--warn)">${fmt(rep.totalFees + rep.totalFx)}</div><div class="kpi-sub">FX Leak: ${fmt(rep.totalFx)}</div></div>
+    <div class="kpi"><div class="kpi-label">Unreconciled Variance</div><div class="kpi-val" style="color:${Math.abs(rep.totalVariance) >= 0.05 ? "var(--danger)" : "var(--emerald)"}">${rep.totalVariance >= 0 ? "+" : ""}${fmt(rep.totalVariance)}</div><div class="kpi-sub">${rep.issues.length} flagged rows</div></div>
   `;
 
   const list = rep.issues.length ? rep.issues : rep.rows;
   const shown = unlocked ? list.slice(0, 50) : list.slice(0, 8);
-  document.getElementById("table-sub").textContent = `Showing ${shown.length} of ${list.length} flagged rows (free preview caps at 8 rows).`;
+  document.getElementById("table-sub").textContent = `Showing ${shown.length} of ${list.length} flagged rows (free preview shows first 8 rows).`;
   document.getElementById("tbody").innerHTML = shown.map(r => `
     <tr>
-      <td style="font-family:var(--mono)">${r.id}</td><td>${r.date}</td><td>${fmt(r.gross)}</td>
-      <td class="c-amber">${fmt(r.fee)}</td><td class="c-amber">${fmt(r.fx)}</td>
-      <td>${fmt(r.expectedNet)}</td><td>${fmt(r.actualNet)}</td>
-      <td class="${Math.abs(r.variance) >= 0.05 ? "c-red" : "c-green"}" style="font-weight:700;">${r.variance >= 0 ? "+" : ""}${fmt(r.variance)}</td>
-      <td>${r.status === "MATCHED" ? '<span class="tag t-green">MATCHED</span>' : r.status === "HIGH_FX_LEAK" ? '<span class="tag t-amber">FX LEAK</span>' : `<span class="tag t-red">${r.status}</span>`}</td>
+      <td style="font-family:var(--mono)">${r.id}</td><td>${r.date}</td><td class="num">${fmt(r.gross)}</td>
+      <td class="num" style="color:var(--warn)">${fmt(r.fee)}</td><td class="num" style="color:var(--warn)">${fmt(r.fx)}</td>
+      <td class="num">${fmt(r.expectedNet)}</td><td class="num">${fmt(r.actualNet)}</td>
+      <td class="num" style="font-weight:600; color:${Math.abs(r.variance) >= 0.05 ? "var(--danger)" : "var(--emerald)"}">${r.variance >= 0 ? "+" : ""}${fmt(r.variance)}</td>
+      <td>${r.status === "MATCHED" ? '<span class="pill-s s-ok">MATCHED</span>' : r.status === "HIGH_FX_LEAK" ? '<span class="pill-s s-warn">FX LEAK</span>' : `<span class="pill-s s-bad">${r.status}</span>`}</td>
     </tr>
   `).join("");
-
-  if (unlocked) {
-    document.getElementById("paywall").style.display = "none";
-    document.getElementById("export-btns").style.display = "flex";
-  }
+  if (unlocked) { document.getElementById("paywall").style.display = "none"; document.getElementById("export-btns").style.display = "flex"; }
 }
 
 function loadSample() {
-  const oLines = ["Order ID,Date,Gross,Refund"];
-  const pLines = ["Order ID,Processing Fee,FX Fee,Net Payout"];
+  const oLines = ["Order ID,Date,Gross,Refund"], pLines = ["Order ID,Processing Fee,FX Fee,Net Payout"];
   for (let i = 1; i <= 85; i++) {
-    const id = `#SHP-${10400 + i}`;
-    const day = String((i % 28) + 1).padStart(2, "0");
+    const id = `#SHP-${10400 + i}`, day = String((i % 28) + 1).padStart(2, "0");
     const gross = [49, 79, 129, 199, 249, 349][i % 6];
     const fee = Math.round((gross * 0.029 + 0.30) * 100) / 100;
     const fx = i % 7 === 0 ? Math.round(gross * 0.035 * 100) / 100 : 0;
     oLines.push(`${id},2026-12-${day},${gross.toFixed(2)},0.00`);
-    // Inject 4 missing payouts & 3 settlement discrepancies
     if (i === 12 || i === 33 || i === 58 || i === 74) continue;
     const leak = (i === 19 || i === 44 || i === 66) ? 18.50 : 0;
-    const net = Math.round((gross - fee - fx - leak) * 100) / 100;
-    pLines.push(`${id},${fee.toFixed(2)},${fx.toFixed(2)},${net.toFixed(2)}`);
+    pLines.push(`${id},${fee.toFixed(2)},${fx.toFixed(2)},${(Math.round((gross - fee - fx - leak) * 100) / 100).toFixed(2)}`);
   }
   orderRecs = matrixToRecords(parseCsvMatrix(oLines.join("\n")));
   payoutRecs = matrixToRecords(parseCsvMatrix(pLines.join("\n")));
-  document.getElementById("orders-status").textContent = `✓ Loaded ${orderRecs.length} sample Shopify orders`;
-  document.getElementById("payouts-status").textContent = `✓ Loaded ${payoutRecs.length} sample Stripe payouts`;
+  document.getElementById("orders-status").textContent = `Loaded ${orderRecs.length} sample Shopify orders`;
+  document.getElementById("payouts-status").textContent = `Loaded ${payoutRecs.length} sample Stripe payouts`;
   runRecon();
-  sendTelemetry("free_proof_completed");
 }
 
-function dl(name, content) {
-  const blob = new Blob([content], { type: "text/csv;charset=utf-8;" });
-  const u = URL.createObjectURL(blob); const a = document.createElement("a");
-  a.href = u; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 1000);
-}
-function exportJournalCSV() {
-  if (!report) return;
-  const h = "Order_ID,Date,Gross_Sales,Processing_Fee,FX_Fee,Expected_Net,Actual_Bank_Payout,Variance,Status";
-  const rows = report.rows.map(r => [r.id, r.date, r.gross.toFixed(2), r.fee.toFixed(2), r.fx.toFixed(2), r.expectedNet.toFixed(2), r.actualNet.toFixed(2), r.variance.toFixed(2), r.status].join(","));
-  dl("payoutmatch_xero_qbo_journal.csv", [h, ...rows].join("\n"));
-}
-function exportDiscrepanciesCSV() {
-  if (!report) return;
-  const h = "Order_ID,Date,Gross_Sales,Expected_Net,Actual_Payout,Variance,Issue_Type";
-  const rows = report.issues.map(r => [r.id, r.date, r.gross.toFixed(2), r.expectedNet.toFixed(2), r.actualNet.toFixed(2), r.variance.toFixed(2), r.status].join(","));
-  dl("payoutmatch_discrepancies.csv", [h, ...rows].join("\n"));
-}
-
+function dl(name, content) { const b = new Blob([content], { type: "text/csv;charset=utf-8;" }); const u = URL.createObjectURL(b); const a = document.createElement("a"); a.href = u; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 1000); }
+function exportJournalCSV() { if (!report) return; const h = "Order_ID,Date,Gross_Sales,Processing_Fee,FX_Fee,Expected_Net,Actual_Bank_Payout,Variance,Status"; dl("payoutmatch_xero_qbo_journal.csv", [h, ...report.rows.map(r => [r.id, r.date, r.gross.toFixed(2), r.fee.toFixed(2), r.fx.toFixed(2), r.expectedNet.toFixed(2), r.actualNet.toFixed(2), r.variance.toFixed(2), r.status].join(","))].join("\n")); }
+function exportDiscrepanciesCSV() { if (!report) return; const h = "Order_ID,Date,Gross_Sales,Expected_Net,Actual_Payout,Variance,Issue_Type"; dl("payoutmatch_discrepancies.csv", [h, ...report.issues.map(r => [r.id, r.date, r.gross.toFixed(2), r.expectedNet.toFixed(2), r.actualNet.toFixed(2), r.variance.toFixed(2), r.status].join(","))].join("\n")); }
 function openModal() { document.getElementById("modal").style.display = "flex"; }
 function closeModal() { document.getElementById("modal").style.display = "none"; }
-function previewUnlock() { unlocked = true; render(report); }
-function fnv1a32Hex(text) {
-  const bytes = new TextEncoder().encode(text);
-  let h = 0x811c9dc5;
-  for (let i = 0; i < bytes.length; i++) { h ^= bytes[i]; h = Math.imul(h, 0x01000193) >>> 0; }
-  return h.toString(16).toUpperCase().padStart(8, "0");
-}
+function fnv1a32Hex(text) { const bytes = new TextEncoder().encode(text); let h = 0x811c9dc5; for (let i = 0; i < bytes.length; i++) { h ^= bytes[i]; h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).toUpperCase().padStart(8, "0"); }
 function applyCode() {
-  const v = (document.getElementById("code-input").value || "").trim().toUpperCase();
-  const parts = v.split("-");
-  const valid = parts.length === 3 && (parts[0] === "PM" || parts[0] === "KY") && parts[2] === fnv1a32Hex(`${parts[1]}:${CFG.UNLOCK_SALT}`).slice(0, 4);
-  if (valid) {
-    unlocked = true; closeModal(); sendTelemetry("paid", CFG.PRICE_USD * 34);
-    render(report); exportJournalCSV();
-  } else {
-    const e = document.getElementById("code-err");
-    e.textContent = "Invalid unlock code. Please check your checkout receipt."; e.style.display = "block";
-  }
+  const v = (document.getElementById("code-input").value || "").trim().toUpperCase(), p = v.split("-");
+  if (p.length === 3 && (p[0] === "PM" || p[0] === "KY") && p[2] === fnv1a32Hex(`${p[1]}:${CFG.UNLOCK_SALT}`).slice(0, 4)) { unlocked = true; closeModal(); render(report); exportJournalCSV(); }
+  else { const e = document.getElementById("code-err"); e.textContent = "Invalid unlock code. Please verify from your checkout receipt."; e.style.display = "block"; }
 }
-
 function bind(dropId, inputId, statusId, isPayout) {
   const drop = document.getElementById(dropId), inp = document.getElementById(inputId);
   const handle = async (file) => {
     if (!file) return;
-    let rows;
-    if (/\.xlsx$/i.test(file.name)) {
-      const sheets = await window.KratobXlsx.readXlsxSheets(await file.arrayBuffer());
-      rows = (sheets[0] && sheets[0].rows) || [];
-    } else {
-      rows = parseCsvMatrix(await file.text());
-    }
+    let rows = /\.xlsx$/i.test(file.name) ? ((await window.KratobXlsx.readXlsxSheets(await file.arrayBuffer()))[0]?.rows || []) : parseCsvMatrix(await file.text());
     const recs = matrixToRecords(rows);
-    if (isPayout) { payoutRecs = recs; document.getElementById(statusId).textContent = `✓ Loaded ${recs.length} payout rows (${file.name})`; }
-    else { orderRecs = recs; document.getElementById(statusId).textContent = `✓ Loaded ${recs.length} order rows (${file.name})`; }
+    if (isPayout) { payoutRecs = recs; document.getElementById(statusId).textContent = `Loaded ${recs.length} payout rows (${file.name})`; }
+    else { orderRecs = recs; document.getElementById(statusId).textContent = `Loaded ${recs.length} order rows (${file.name})`; }
     runRecon();
-    if (orderRecs.length && payoutRecs.length) sendTelemetry("free_proof_completed");
   };
   inp.addEventListener("change", e => handle(e.target.files[0]));
   drop.addEventListener("dragover", e => { e.preventDefault(); drop.classList.add("dragover"); });
